@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
+from decimal import Decimal
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from yookassa.domain.exceptions import ApiError
 
 from app import db, gateway, notify, worker
 
@@ -14,6 +16,12 @@ class PaymentIn(BaseModel):
 
 class RefundIn(BaseModel):
     amount: str | None = None
+
+
+def gateway_error_text(exc):
+    if isinstance(exc, ApiError) and exc.error and exc.error.description:
+        return exc.error.description
+    return str(exc)
 
 
 @asynccontextmanager
@@ -29,7 +37,10 @@ app = FastAPI(lifespan=lifespan)
 
 @app.post("/payments")
 def create_payment(body: PaymentIn):
-    response = gateway.create_payment(body.amount, body.description, body.user_id)
+    try:
+        response = gateway.create_payment(body.amount, body.description, body.user_id)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=gateway_error_text(exc))
     db.insert_payment(response.id, body.user_id, body.amount, body.description, response.status)
     return {"payment_id": response.id, "confirmation_url": response.confirmation.confirmation_url}
 
@@ -50,8 +61,14 @@ def refund_payment(payment_id: str, body: RefundIn = RefundIn()):
     if payment["status"] != "succeeded":
         raise HTTPException(status_code=400, detail="возврат доступен только для успешного платежа")
     amount = body.amount or payment["amount"]
-    response = gateway.refund(payment_id, amount)
+    try:
+        response = gateway.refund(payment_id, amount)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=gateway_error_text(exc))
     reason = response.cancellation_details.reason if response.cancellation_details else None
-    db.set_refunded_amount(payment_id, amount)
+    if response.status != "canceled":
+        already = Decimal(payment["refunded_amount"]) if payment["refunded_amount"] else Decimal("0")
+        total = already + Decimal(amount)
+        db.set_refunded_amount(payment_id, str(total.quantize(Decimal("0.01"))))
     notify.send(notify.refund_text(payment, amount, response.status, reason), ok=(response.status != "canceled"))
     return {"refund_id": response.id, "status": response.status}

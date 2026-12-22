@@ -43,19 +43,25 @@ def send(text, ok=True):
         logger.warning(text)
 
 
+def decline_reason_line(reason):
+    if reason:
+        return f"Причина: {reason_text(reason)} ({reason})"
+    return "Причина: не указана"
+
+
 def payment_text(payment, status, reason):
     lines = [f"Платеж {payment['id']}: {payment['amount']} RUB, user {payment['user_id']}"]
     if status == "succeeded":
         lines.append("Статус: успешно")
     else:
         lines.append("Статус: отклонен")
-        lines.append(f"Причина: {reason_text(reason)} ({reason})")
+        lines.append(decline_reason_line(reason))
     return "\n".join(lines)
 
 
 def refund_text(payment, amount, status, reason=None):
     status_text = {"succeeded": "выполнен", "canceled": "отклонен", "pending": "в обработке"}.get(status, status)
     lines = [f"Возврат по платежу {payment['id']}: {amount} RUB", f"Статус: {status_text}"]
-    if status == "canceled" and reason:
-        lines.append(f"Причина: {reason_text(reason)} ({reason})")
+    if status == "canceled":
+        lines.append(decline_reason_line(reason))
     return "\n".join(lines)

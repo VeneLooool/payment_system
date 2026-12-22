@@ -1,8 +1,11 @@
+import logging
 import threading
 import time
 from datetime import datetime, timezone
 
 from app import config, db, gateway, notify
+
+logger = logging.getLogger("payments")
 
 
 def apply_payment_result(payment, response):
@@ -18,8 +21,11 @@ def apply_payment_result(payment, response):
 
 def tick(now):
     for payment in db.list_pending_payments():
-        response = gateway.get_payment(payment["id"])
-        apply_payment_result(payment, response)
+        try:
+            response = gateway.get_payment(payment["id"])
+            apply_payment_result(payment, response)
+        except Exception:
+            logger.exception("ошибка обработки платежа %s", payment["id"])
 
 
 _stop = threading.Event()
@@ -28,7 +34,10 @@ _thread = None
 
 def _loop():
     while not _stop.is_set():
-        tick(datetime.now(timezone.utc))
+        try:
+            tick(datetime.now(timezone.utc))
+        except Exception:
+            logger.exception("ошибка в цикле опроса платежей")
         time.sleep(config.POLL_INTERVAL_SECONDS)
 
 
