@@ -1,5 +1,7 @@
 import logging
 
+from app import config
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
@@ -27,6 +29,7 @@ REASONS = {
     "deal_expired": "истек срок действия сделки",
     "identification_required": "нужна идентификация пользователя",
     "unsupported_mobile_operator": "оператор не поддерживает оплату с баланса телефона",
+    "gateway_error": "ошибка шлюза",
 }
 
 
@@ -65,3 +68,24 @@ def refund_text(payment, amount, status, reason=None):
     if status == "canceled":
         lines.append(decline_reason_line(reason))
     return "\n".join(lines)
+
+
+def autocharge_text(subscription, payment_id, status, reason, attempt, retry_at=None):
+    label = f"Платеж {payment_id}" if payment_id else "Списание"
+    header = (
+        f"{label}: {subscription['amount']} RUB, user {subscription['user_id']}, "
+        f"подписка #{subscription['id']}, попытка {attempt} из {config.MAX_RETRIES}"
+    )
+    lines = [header]
+    if status == "succeeded":
+        lines.append("Статус: успешно")
+    else:
+        lines.append("Статус: отклонен")
+        lines.append(decline_reason_line(reason))
+        if retry_at:
+            lines.append(f"Следующая попытка: {retry_at.strftime('%d.%m.%Y %H:%M')}")
+    return "\n".join(lines)
+
+
+def subscription_stopped_text(subscription, reason):
+    return f"Подписка #{subscription['id']} остановлена. {reason}"
