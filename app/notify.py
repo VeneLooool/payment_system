@@ -1,0 +1,61 @@
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
+logger = logging.getLogger("payments")
+
+REASONS = {
+    "insufficient_funds": "недостаточно средств на карте",
+    "card_expired": "истек срок действия карты",
+    "3d_secure_failed": "не пройдена проверка 3-D Secure",
+    "fraud_suspected": "платеж похож на мошеннический",
+    "invalid_card_number": "неверный номер карты",
+    "invalid_csc": "неверный код CVC",
+    "call_issuer": "банк просит обратиться в поддержку",
+    "general_decline": "банк отклонил платеж без уточнения причины",
+    "issuer_unavailable": "банк недоступен",
+    "payment_method_limit_exceeded": "превышен лимит операций по карте",
+    "country_forbidden": "платежи из этой страны не принимаются",
+    "expired_on_confirmation": "истекло время на подтверждение платежа",
+    "canceled_by_merchant": "платеж отменен магазином",
+    "permission_revoked": "автоплатежи по этой карте запрещены пользователем",
+    "internal_timeout": "технический сбой на стороне платежного шлюза",
+    "payment_method_restricted": "этим способом нельзя провести такой платеж",
+    "deal_expired": "истек срок действия сделки",
+    "identification_required": "нужна идентификация пользователя",
+    "unsupported_mobile_operator": "оператор не поддерживает оплату с баланса телефона",
+}
+
+
+def reason_text(reason):
+    if not reason:
+        return ""
+    return REASONS.get(reason, reason)
+
+
+def send(text, ok=True):
+    if ok:
+        logger.info(text)
+    else:
+        logger.warning(text)
+
+
+def payment_text(payment, status, reason):
+    lines = [f"Платеж {payment['id']}: {payment['amount']} RUB, user {payment['user_id']}"]
+    if status == "succeeded":
+        lines.append("Статус: успешно")
+    else:
+        lines.append("Статус: отклонен")
+        lines.append(f"Причина: {reason_text(reason)} ({reason})")
+    return "\n".join(lines)
+
+
+def refund_text(payment, amount, status, reason=None):
+    status_text = {"succeeded": "выполнен", "canceled": "отклонен", "pending": "в обработке"}.get(status, status)
+    lines = [f"Возврат по платежу {payment['id']}: {amount} RUB", f"Статус: {status_text}"]
+    if status == "canceled" and reason:
+        lines.append(f"Причина: {reason_text(reason)} ({reason})")
+    return "\n".join(lines)
