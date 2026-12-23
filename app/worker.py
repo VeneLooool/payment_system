@@ -63,7 +63,7 @@ def handle_autocharge_failure(subscription, now, reason, payment_id, attempt):
             ok=False,
         )
     else:
-        db.stop_subscription(subscription["id"])
+        db.stop_subscription(subscription["id"], attempt)
         notify.send(notify.autocharge_text(subscription, payment_id, "canceled", reason, attempt), ok=False)
         notify.send(notify.subscription_stopped_text(subscription, "превышено число попыток"), ok=False)
 

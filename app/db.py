@@ -139,11 +139,12 @@ def clear_next_charge(subscription_id):
     conn.close()
 
 
-def stop_subscription(subscription_id):
+def stop_subscription(subscription_id, failed_attempts=None):
     conn = get_conn()
     conn.execute(
-        "UPDATE subscriptions SET status = 'stopped', next_charge_at = NULL WHERE id = ?",
-        (subscription_id,),
+        "UPDATE subscriptions SET status = 'stopped', next_charge_at = NULL, "
+        "failed_attempts = COALESCE(?, failed_attempts) WHERE id = ?",
+        (failed_attempts, subscription_id),
     )
     conn.commit()
     conn.close()

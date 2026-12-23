@@ -350,6 +350,7 @@ def test_three_declines_stop_subscription(client, monkeypatch, caplog):
     sub = client.get(f"/subscriptions/{subscription_id}").json()["subscription"]
     assert sub["status"] == "stopped"
     assert sub["next_charge_at"] is None
+    assert sub["failed_attempts"] == 3
     assert "остановлена" in caplog.text
 
 

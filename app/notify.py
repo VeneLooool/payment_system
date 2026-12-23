@@ -83,7 +83,7 @@ def autocharge_text(subscription, payment_id, status, reason, attempt, retry_at=
         lines.append("Статус: отклонен")
         lines.append(decline_reason_line(reason))
         if retry_at:
-            lines.append(f"Следующая попытка: {retry_at.strftime('%d.%m.%Y %H:%M')}")
+            lines.append(f"Следующая попытка: {retry_at.astimezone().strftime('%d.%m.%Y %H:%M')}")
     return "\n".join(lines)
 
 
